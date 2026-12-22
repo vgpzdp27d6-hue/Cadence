@@ -1,39 +1,33 @@
-/* Cadence — service worker (mode hors-ligne) */
-const CACHE = "cadence-v3";
-const CORE = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./icon-180.png",
-  "./icon-192.png",
-  "./icon-512.png",
-  "https://unpkg.com/react@18/umd/react.production.min.js",
-  "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js",
-  "https://unpkg.com/prop-types@15/prop-types.min.js",
-  "https://unpkg.com/recharts@2.12.7/umd/Recharts.min.js",
-  "https://unpkg.com/@babel/standalone@7/babel.min.js"
-];
-
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(CORE.map((u) => c.add(u)))));
-  self.skipWaiting();
-});
-
+/* Cadence — service worker : notifications (rappels de l'agenda).
+   Pas de cache hors-ligne ici : l'app se charge toujours fraîche depuis le serveur. */
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
-  self.clients.claim();
+  // nettoie les caches des anciennes versions (mode hors-ligne abandonné)
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {}).then(() => self.clients.claim()));
 });
 
-self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(
-    caches.match(e.request).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request).then((resp) => {
-        const copy = resp.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        return resp;
-      }).catch(() => caches.match("./index.html"));
-    })
-  );
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Cadence", {
+    body: d.body || "",
+    tag: d.tag || undefined,
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    data: { url: d.url || "./?page=agenda" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      if (c.url && c.url.indexOf(self.registration.scope) === 0 && "focus" in c) {
+        c.postMessage({ type: "cadence:open", page: new URL(url).searchParams.get("page") || "agenda" });
+        return c.focus();
+      }
+    }
+    return self.clients.openWindow ? self.clients.openWindow(url) : undefined;
+  }));
 });
