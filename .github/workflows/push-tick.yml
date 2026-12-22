@@ -1,0 +1,34 @@
+# Réveille Cadence toutes les 5 minutes pour envoyer les rappels de l'agenda
+# (notifications push), même quand l'app est fermée sur le téléphone.
+# /api/push-tick n'envoie que les rappels déjà dus : rien de secret ici.
+# GitHub peut retarder un passage de quelques minutes aux heures chargées, et
+# met ce réveil en pause après 60 jours sans activité sur le dépôt : bouton
+# « Enable workflow » dans l'onglet Actions pour le relancer.
+name: Rappels Cadence
+
+on:
+  schedule:
+    # toutes les 5 min, en évitant la minute 0 (la plus chargée chez GitHub)
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: push-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Envoyer les rappels dus
+        env:
+          TICK_URL: https://cadence-zeta-lyart.vercel.app/api/push-tick
+        run: |
+          code=$(curl -sS -o resp.json -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 10 "$TICK_URL" || true)
+          echo "HTTP ${code:-000} : $(head -c 300 resp.json 2>/dev/null)"
+          if [ "${code:-000}" != "200" ]; then
+            echo "::warning title=Rappels Cadence::push-tick a répondu ${code:-000}"
+          fi

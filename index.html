@@ -3069,7 +3069,9 @@ function NotifCard({ state, update, notif }) {
     const p = pushState();
     const sup = notifSupport();
     const [busy, setBusy] = useState(false);
-    const serverOk = p.on && p.mode === "push" && p.lastTick && Date.now() - p.lastTick < 20 * 60e3;
+    const tickAge = p.lastTick ? Date.now() - p.lastTick : Infinity;
+    const serverOk = p.on && p.mode === "push" && tickAge < 45 * 60e3; // le réveil GitHub peut avoir quelques minutes de retard
+    const ago = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? m + " min" : m < 2880 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " jours"; };
     const tickUrl = location.origin + "/api/push-tick";
     const enable = async () => { setBusy(true); const r = await notifEnable(notif.rems); setBusy(false); notif.bump(); if (r.error) toast(r.error, "err"); else { toast(r.mode === "push" ? "Notifications activées ✓" : "Notifications activées quand Cadence est ouverte" + (r.warn ? " (" + r.warn + ")" : "")); ding("tick"); } };
     const disable = async () => { setBusy(true); await notifDisable(); setBusy(false); notif.bump(); toast("Notifications désactivées sur cet appareil."); };
@@ -3080,7 +3082,7 @@ function NotifCard({ state, update, notif }) {
         : sup === "none" ? "Ce navigateur ne gère pas les notifications."
             : sup === "denied" ? "Notifications bloquées : autorise Cadence dans les réglages de l'appareil (Notifications)."
                 : !p.on ? "Reçois un rappel avant tes événements, un résumé chaque matin et un mot la veille d'une compétition."
-                    : p.mode === "push" ? (serverOk ? "Actives sur cet appareil ✓ — rappels envoyés par le serveur, même app fermée." : "Actives sur cet appareil ✓ — pour les recevoir app fermée, active le réveil du serveur ci-dessous.")
+                    : p.mode === "push" ? (serverOk ? "Actives sur cet appareil ✓ — rappels envoyés par le serveur, même app fermée." : "Actives sur cet appareil ✓ — " + (p.lastTick ? "le réveil du serveur n'a pas tourné depuis " + ago(tickAge) : "le réveil du serveur n'a pas encore tourné") + " : en attendant, les rappels arrivent quand Cadence est ouverte.")
                         : "Actives quand Cadence est ouverte." + (p.warn ? " (" + p.warn + ")" : "");
     return html`<${Card} kicker="NOTIFICATIONS" icon="bell">
       <div style=${{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>${status}</div>
@@ -3092,7 +3094,7 @@ function NotifCard({ state, update, notif }) {
       <label className="row-set"><span style=${{ flex: 1 }}>Résumé du matin</span>${n.brief && html`<select value=${n.briefAt} onChange=${(e) => setN("briefAt", e.target.value)} style=${{ ...inp, width: 104 }}>${["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00"].map((h) => html`<option key=${h} value=${h}>${+h.slice(0, 2) + " h" + (h.slice(3) === "00" ? "" : " " + h.slice(3))}</option>`)}</select>`}<${Toggle} on=${n.brief} onChange=${(v) => setN("brief", v)} label="Résumé du matin" /></label>
       <label className="row-set"><span style=${{ flex: 1 }}>Conseils sport & veille de compétition</span><${Toggle} on=${n.sport} onChange=${(v) => setN("sport", v)} label="Conseils sport" /></label>
       ${p.on && p.mode === "push" && !serverOk && html`<div className="help" style=${{ marginTop: 10 }}>
-        <b>Rappels app fermée</b> : le serveur doit être « réveillé » toutes les 5 min. Crée une tâche gratuite sur <b>cron-job.org</b> (ou Upstash QStash) qui ouvre cette adresse toutes les 5 minutes :
+        <b>Rappels app fermée</b> : le serveur est réveillé toutes les 5 min par GitHub (onglet <b>Actions</b> du dépôt Cadence → « Rappels Cadence »). GitHub met ce réveil en pause après 60 jours sans activité sur le dépôt : relance-le depuis cet onglet. Autre option, plus ponctuelle : une tâche gratuite sur <b>cron-job.org</b> qui ouvre cette adresse toutes les 5 minutes :
         <div style=${{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><code className="codebox" style=${{ flex: 1 }}>${tickUrl}</code><${IconBtn} n="link" size=${30} title="Copier l'adresse" onClick=${copy} /></div>
       </div>`}
       ${p.on && next.length > 0 && html`<div style=${{ marginTop: 12 }}>
