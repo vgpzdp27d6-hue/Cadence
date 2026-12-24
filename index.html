@@ -398,7 +398,7 @@ const wellScore = (day) => { const w = wellOf(day || {}); const v = WELL_Q.map((
 const DEFAULT_LOOK = { theme: "sauge", accent: "menthe", bg: "theme", blur: 0, bright: 100, dim: 8, gloss: 50 };
 const NOTIF_DEFAULT = { lead: 15, brief: true, briefAt: "07:00", sport: true };
 const DEFAULT_SETTINGS = { kcalGoal: KCAL_GOAL, protGoal: PROT_GOAL, waterGoal: WATER_GOAL, glassMl: 250, sleepGoal: 8, sessionsGoal: 4, stepsGoal: 8000, weightClass: "", dayEnd: 0, sounds: true, habitWeek: null, notif: NOTIF_DEFAULT };
-const HOME_WIDGETS = [["readiness", "Disponibilité & check-in"], ["load", "Charge d'entraînement"], ["compet", "Prochaine compétition"], ["fuel", "Carburant du jour"], ["sleep", "Sommeil"], ["water", "Eau & nutrition"], ["supps", "Compléments"], ["science", "La science du jour"], ["agenda", "Agenda · à venir"], ["challenge", "Défi en cours"], ["move", "Séance du jour"], ["body", "Corps · Whoop & Withings"], ["energy", "Forme de la semaine"], ["allHabits", "Toutes les habitudes"], ["habitsChart", "Habitudes de la semaine"], ["numbers", "L'année en chiffres"], ["goals", "Objectifs de l'année"], ["mood", "Humeur · année en pixels"], ["medals", "Médailles"], ["wheel", "Roue de la performance"], ["counter", "Compteur « sans… »"], ["quick", "Séance rapide"], ["balance", "Équilibre de l'année"], ["habitWeek", "Habitude de la semaine"], ["tasks", "Tâches de la semaine"], ["cycle", "Cycle menstruel"]];
+const HOME_WIDGETS = [["readiness", "Disponibilité & check-in"], ["season", "Ma saison · objectif & essentiels"], ["load", "Charge d'entraînement"], ["compet", "Prochaine compétition"], ["fuel", "Carburant du jour"], ["sleep", "Sommeil"], ["water", "Eau & nutrition"], ["supps", "Compléments"], ["science", "La science du jour"], ["agenda", "Agenda · à venir"], ["challenge", "Défi en cours"], ["move", "Séance du jour"], ["body", "Corps · Whoop & Withings"], ["energy", "Forme de la semaine"], ["allHabits", "Toutes les habitudes"], ["habitsChart", "Habitudes de la semaine"], ["numbers", "L'année en chiffres"], ["goals", "Objectifs de l'année"], ["mood", "Humeur · année en pixels"], ["medals", "Médailles"], ["wheel", "Roue de la performance"], ["counter", "Compteur « sans… »"], ["quick", "Séance rapide"], ["balance", "Équilibre de l'année"], ["habitWeek", "Habitude de la semaine"], ["tasks", "Tâches de la semaine"], ["cycle", "Cycle menstruel"]];
 const WIDGETS_OFF = ["balance", "habitWeek", "tasks", "cycle"];
 const widgetOn = (state, k) => { const v = (state.settings.widgets || {})[k]; return v == null ? !WIDGETS_OFF.includes(k) : v !== false; };
 const THEMES = {
@@ -957,7 +957,7 @@ function Toasts() {
 const Empty2 = ({ text, children }) => html`<div style=${{ textAlign: "center", color: C.faint, padding: "22px 10px", fontSize: 13, lineHeight: 1.5 }}>${text}${children}</div>`;
 /* ============================ APPLICATION ============================ */
 const NAV = [
-    { id: "home", label: "Accueil", icon: "home" }, { id: "agenda", label: "Agenda", icon: "calendar" },
+    { id: "home", label: "Accueil", icon: "home" }, { id: "season", label: "Saison", icon: "flag" }, { id: "agenda", label: "Agenda", icon: "calendar" },
     { id: "training", label: "Training", long: "Entraînement", icon: "dumbbell" }, { id: "body", label: "Corps", icon: "pulse" },
     { id: "nutrition", label: "Nutrition", icon: "fork" }, null,
     { id: "habits", label: "Habitudes", icon: "habits" }, { id: "goals", label: "Objectifs", icon: "target" },
@@ -1055,18 +1055,25 @@ function App() {
     const update = (fn) => setState((s) => fn({ ...s }));
     const open = (k, arg) => setSheet({ k, arg });
     const P = { state, update, setState, suppDefs, setSuppDefs, go: setPage, open, pageArg, cal, notif };
+    // onglets masqués (questionnaire de saison ou page Moi) : retirés du menu, toujours joignables par les liens
+    const hid = hiddenTabs(state);
+    const ini = initialsOf(state);
+    const navList = NAV.filter((n) => !n || !hid.includes(n.id)).filter((n, i, a) => n || (i > 0 && a[i - 1] && i < a.length - 1));
+    const mobileIds = [...MOBILE_NAV.filter((id) => !hid.includes(id)), ...NAV.filter((n) => n && n.id !== "me" && !hid.includes(n.id) && !MOBILE_NAV.includes(n.id)).map((n) => n.id)].slice(0, 4);
+    const navIco = (n, s) => (n.id === "me" && ini ? html`<${IniAv} ini=${ini} />` : html`<${Ico} n=${n.icon} s=${s} />`);
     const seg = (value, setValue, options) => html`<${Segmented} value=${value} setValue=${setValue} options=${options} />`;
-    const navItem = (n) => html`<button key=${n.id} className=${"nv" + (page === n.id ? " on" : "")} onClick=${() => setPage(n.id)} title=${n.long || n.label} aria-current=${page === n.id ? "page" : undefined}><${Ico} n=${n.icon} s=${19} /><span>${n.label}</span></button>`;
-    const moreActive = !MOBILE_NAV.includes(page);
+    const navItem = (n) => html`<button key=${n.id} className=${"nv" + (page === n.id ? " on" : "")} onClick=${() => setPage(n.id)} title=${n.long || n.label} aria-current=${page === n.id ? "page" : undefined}>${navIco(n, 19)}<span>${n.label}</span></button>`;
+    const moreActive = !mobileIds.includes(page);
     return html`<div className="app">
       <${Styles} />
       <${Backdrop} look=${state.settings.look} />
       <aside className="side" aria-label="Navigation">
         <button className="bubble" onClick=${() => open("coach")} title="Tes coachs" aria-label="Ouvrir tes coachs"><${Ico} n="chat" s=${22} w=${1.9} /></button>
-        ${NAV.map((n, i) => n ? navItem(n) : html`<div key=${"sep" + i} className="sep" />`)}
+        ${navList.map((n, i) => n ? navItem(n) : html`<div key=${"sep" + i} className="sep" />`)}
       </aside>
       <main className="main"><div className="wrap">
         ${page === "home" && html`<${HomePage} ...${P} />`}
+        ${page === "season" && html`<${SeasonPage} ...${P} />`}
         ${page === "agenda" && html`<${AgendaPage} ...${P} />`}
         ${page === "habits" && html`<${HabitsPage} ...${P} />`}
         ${page === "todo" && html`<${TodoPage} ...${P} />`}
@@ -1089,19 +1096,20 @@ function App() {
         ${page === "me" && html`<${MePage} ...${P} />`}
       </div></main>
       <nav className="bnav" aria-label="Navigation">
-        ${MOBILE_NAV.map((id) => { const n = NAV.find((x) => x && x.id === id); return html`<button key=${id} className=${page === id ? "on" : ""} onClick=${() => setPage(id)}><${Ico} n=${n.icon} s=${20} /><span>${n.label}</span></button>`; })}
+        ${mobileIds.map((id) => { const n = NAV.find((x) => x && x.id === id); return html`<button key=${id} className=${page === id ? "on" : ""} onClick=${() => setPage(id)}>${navIco(n, 20)}<span>${n.label}</span></button>`; })}
         <button className=${moreActive ? "on" : ""} onClick=${() => open("more")}><${Ico} n="grid" s=${20} /><span>Plus</span></button>
       </nav>
       <button className="fab-coach" onClick=${() => open("coach")} aria-label="Ouvrir tes coachs"><${Ico} n="chat" s=${22} w=${1.9} /></button>
       ${sheet && sheet.k === "coach" && html`<${CoachSheet} ...${P} onClose=${() => setSheet(null)} />`}
       ${sheet && sheet.k === "more" && html`<${Sheet} title="Toutes les *pages*" kicker="CADENCE" onClose=${() => setSheet(null)}>
-        <div className="more-grid">${NAV.filter(Boolean).map((n) => html`<button key=${n.id} className=${"more-it" + (page === n.id ? " on" : "")} onClick=${() => setPage(n.id)}><${Ico} n=${n.icon} s=${22} /><span>${n.long || n.label}</span></button>`)}</div>
+        <div className="more-grid">${navList.filter(Boolean).map((n) => html`<button key=${n.id} className=${"more-it" + (page === n.id ? " on" : "")} onClick=${() => setPage(n.id)}>${navIco(n, 22)}<span>${n.long || n.label}</span></button>`)}</div>
       <//>`}
       ${sheet && sheet.k === "quick" && html`<${QuickWorkout} ...${P} onClose=${() => setSheet(null)} />`}
       ${sheet && sheet.k === "wrapped" && html`<${WrappedSheet} ...${P} month=${sheet.arg} onClose=${() => setSheet(null)} />`}
       ${sheet && sheet.k === "challenges" && html`<${ChallengePicker} ...${P} focus=${sheet.arg} onClose=${() => setSheet(null)} />`}
       ${sheet && sheet.k === "widgets" && html`<${WidgetsSheet} ...${P} onClose=${() => setSheet(null)} />`}
       ${sheet && sheet.k === "wheel" && html`<${WheelSheet} ...${P} onClose=${() => setSheet(null)} />`}
+      ${sheet && sheet.k === "season" && html`<${SeasonSetup} ...${P} onClose=${() => setSheet(null)} />`}
       <${Toasts} />
     </div>`;
 }
@@ -1193,6 +1201,7 @@ function HomePage(P) {
       <${PageHeader} kicker=${"CADENCE · PERFORMANCE · " + t.slice(0, 4)} title=${greet()} sub=${fmtLong(t)} right=${html`<${Pill} icon="sparkle" onClick=${() => open("wrapped", t.slice(0, 7))}>Mon mois<//><${Pill} icon="grid" onClick=${() => open("widgets", "home")}>Widgets<//>`} />
       <div className="hgrid">
         ${W("readiness") && html`<${ReadinessCard} ...${P} />`}
+        ${W("season") && html`<${SeasonCard} ...${P} />`}
         ${W("load") && html`<${LoadCard} ...${P} />`}
         ${W("compet") && html`<${CompetCard} ...${P} />`}
         ${W("fuel") && html`<${FuelCard} ...${P} />`}
@@ -1236,11 +1245,11 @@ function yearStats(state, suppDefs, y) {
     const medals = medalsOf(state).filter((m) => inY(m.date)).length;
     return { sessions: sessions.length, hours, load, goalsDone, nights, journalDays, checks, medals };
 }
-function YearNumbers({ state, suppDefs }) {
+function YearNumbers({ state, suppDefs, go }) {
     const y = todayStr().slice(0, 4);
     const s = useMemo(() => yearStats(state, suppDefs, y), [state, suppDefs]);
     const tiles = [[s.sessions, "séances"], [s.hours + " h", "d'entraînement"], [s.load.toLocaleString("fr-FR"), "UA de charge"], [s.nights, "nuits à l'objectif"], [s.goalsDone, plural(s.goalsDone, "objectif atteint", "objectifs atteints").replace(/^\d+ /, "")], [s.checks, "habitudes cochées"], [s.journalDays, "jours de carnet"], [s.medals, plural(s.medals, "médaille").replace(/^\d+ /, "")]];
-    return html`<${Card} className="s2" kicker=${y + " EN CHIFFRES"}>
+    return html`<${Card} className="s2" kicker=${y + " EN CHIFFRES"} right=${go && html`<button className="linkbtn" onClick=${() => go("season")}>Saison →</button>`}>
       <div className="numgrid">${tiles.map(([v, l], i) => html`<div key=${i} className="numtile"><div className="num" style=${{ fontSize: 26, lineHeight: 1 }}>${v}</div><div className="numlbl">${l}</div></div>`)}</div>
     <//>`;
 }
@@ -2363,17 +2372,10 @@ function MePage(P) {
     const L = { ...DEFAULT_LOOK, ...state.settings.look };
     const setL = (p) => update((s) => { s.settings = { ...s.settings, look: { ...DEFAULT_LOOK, ...s.settings.look, ...p } }; return s; });
     const setS = (k, v) => update((s) => { s.settings = { ...s.settings, [k]: v }; return s; });
-    const onPhoto = (e) => {
-        const f = e.target.files && e.target.files[0];
-        if (!f) return;
-        const img = new Image(); const url = URL.createObjectURL(f);
-        img.onload = () => { const k = Math.min(1, 1800 / Math.max(img.width, img.height)); const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); try { localStorage.setItem(PHOTO_KEY, cv.toDataURL("image/jpeg", .82)); setL({ bg: "photo", dim: Math.max(L.dim, 25) }); toast("Photo de fond enregistrée sur cet appareil ✓"); } catch (err) { toast("Photo trop lourde pour le stockage de l'appareil.", "err"); } URL.revokeObjectURL(url); };
-        img.onerror = () => toast("Image illisible.", "err");
-        img.src = url;
-    };
+    const onPhoto = (e) => pickBgPhoto(e, L, setL);
     const slider = (k, label, min, max, unit) => html`<div style=${{ marginBottom: 10 }}><div style=${{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 2 }}><span>${label}</span><span className="mono" style=${{ color: C.muted }}>${L[k]}${unit}</span></div><input type="range" min=${min} max=${max} value=${L[k]} onChange=${(e) => setL({ [k]: +e.target.value })} style=${{ width: "100%", accentColor: (ACCENTS[L.accent] || ACCENTS.menthe).c }} aria-label=${label} /></div>`;
     return html`<div>
-      <${PageHeader} kicker="CADENCE · MOI" title="Réglages & *connexions*" sub="Apparence, widgets, objectifs, Whoop, Withings, calendrier et synchro" />
+      <${PageHeader} kicker="CADENCE · MOI" title="Réglages & *connexions*" sub="Apparence, widgets, objectifs, Whoop, Withings, calendrier et synchro" right=${html`<${Pill} icon="flag" onClick=${() => P.open("season")}>Questionnaire de saison<//>`} />
       <div className="tgrid">
         <div className="col">
           <${Card} kicker="APPARENCE" icon="palette">
@@ -2387,9 +2389,12 @@ function MePage(P) {
             ${slider("blur", "Flou", 0, 40, " px")}${slider("bright", "Luminosité", 50, 140, " %")}${slider("dim", "Assombrir", 0, 80, " %")}${slider("gloss", "Brillance", 0, 100, " %")}
             <button className="linkbtn" onClick=${() => setL({ ...DEFAULT_LOOK })}>Réinitialiser l'apparence</button>
           <//>
-          <${Card} kicker="WIDGETS" icon="grid">
+          <${Card} kicker="WIDGETS & MENU" icon="grid">
             <div className="kick" style=${{ margin: "0 0 4px" }}>Accueil</div>
             <div className="toggle-grid">${HOME_WIDGETS.map(([k, l]) => html`<label key=${k} className="row-set"><span style=${{ flex: 1 }}>${l}</span><${Toggle} on=${widgetOn(state, k)} onChange=${(v) => update((s) => { s.settings = { ...s.settings, widgets: { ...s.settings.widgets, [k]: v } }; return s; })} label=${l} /></label>`)}</div>
+            <div className="kick" style=${{ margin: "14px 0 4px" }}>Onglets du menu</div>
+            <div className="toggle-grid">${NAV.filter((n) => n && !NAV_LOCKED.includes(n.id)).map((n) => html`<label key=${n.id} className="row-set"><span style=${{ flex: 1 }}>${n.long || n.label}</span><${Toggle} on=${!hiddenTabs(state).includes(n.id)} onChange=${(v) => update((s) => { const h = hiddenTabs(s); s.settings = { ...s.settings, hiddenTabs: v ? h.filter((x) => x !== n.id) : [...h, n.id] }; return s; })} label=${n.long || n.label} /></label>`)}</div>
+            <div style=${{ fontSize: 11.5, color: C.faint, marginTop: 6 }}>Accueil, Saison et Moi restent toujours dans le menu. Une page masquée reste joignable par ses liens.</div>
           <//>
         </div>
         <div className="col">
@@ -2400,6 +2405,7 @@ function MePage(P) {
             <label className="row-set"><span style=${{ flex: 1 }}>Taille d'un verre (ml)</span><input type="number" step="50" min="100" value=${state.settings.glassMl || 250} onChange=${(e) => setS("glassMl", +e.target.value || 250)} style=${{ ...inp, width: 90 }} /></label>
             <label className="row-set"><span style=${{ flex: 1 }}>Objectif de sommeil (h)</span><input type="number" step="0.5" min="5" max="11" value=${state.settings.sleepGoal || 8} onChange=${(e) => setS("sleepGoal", +e.target.value || 8)} style=${{ ...inp, width: 90 }} /></label>
             <label className="row-set"><span style=${{ flex: 1 }}>Séances par semaine</span><input type="number" min="1" max="14" value=${state.settings.sessionsGoal || 4} onChange=${(e) => setS("sessionsGoal", +e.target.value || 4)} style=${{ ...inp, width: 90 }} /></label>
+            <label className="row-set"><span style=${{ flex: 1 }}>Initiales (menu)</span><input value=${state.settings.initials || ""} onChange=${(e) => setS("initials", cleanInitials(e.target.value))} placeholder="ex : AB" maxLength="3" autoCapitalize="characters" style=${{ ...inp, width: 90 }} /></label>
             <label className="row-set"><span style=${{ flex: 1 }}>Catégorie de poids (kg)</span><input type="number" step="1" min="30" max="150" placeholder="ex : 73" value=${state.settings.weightClass || ""} onChange=${(e) => setS("weightClass", +e.target.value || "")} style=${{ ...inp, width: 90 }} /></label>
           <//>
           <${Card} kicker="CONNEXIONS & DONNÉES" icon="link">
@@ -3743,6 +3749,594 @@ function Dashboard({ state, update }) {
           <p style=${{ fontSize: 11.5, color: C.faint, marginTop: 6, lineHeight: 1.5 }}>Charge = effort perçu × minutes (Foster 2001). Le ratio est un repère pour monter progressivement, pas une prédiction de blessure (Impellizzeri 2020).</p>
           <div style=${{ display: "flex", gap: 6, flexWrap: "wrap" }}><${Why} id="rpe" label="Foster 2001" /><${Why} id="acwr" label="Gabbett 2016 · Hulin 2016" /></div>
         <//>
+      </div>
+    <//>`;
+}
+/* ============================ SAISON ============================ */
+/* Page « Saison » : objectif n°1, cumul depuis le 1er janvier, essentiels du jour, séance phare,
+   120 derniers jours, couverture des données et ce qui manque.
+   Règle : aucun chiffre inventé. Une donnée absente est cachée et listée dans « Ce qui manque ». */
+const SEASON_DEFAULT = { goal: null, best: "", habits: [], featured: "auto", showHr: true };
+const seasonOf = (state) => ({ ...SEASON_DEFAULT, ...((((state || {}).settings) || {}).season || {}) });
+const NAV_LOCKED = ["home", "season", "me"];
+const hiddenTabs = (state) => (((((state || {}).settings) || {}).hiddenTabs) || []).filter((id) => !NAV_LOCKED.includes(id));
+const cleanInitials = (s) => String(s || "").replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "").slice(0, 3).toUpperCase();
+const initialsOf = (state) => cleanInitials((((state || {}).settings) || {}).initials);
+const accentHex = (state) => (ACCENTS[((((state || {}).settings) || {}).look || {}).accent] || ACCENTS.menthe).c;
+const goalSet = (g) => !!(g && (g.name || g.date));
+// événements d'agenda liés au sport (les événements Cadence ont un type ; ceux d'Apple sont reconnus à leur titre)
+const SEASON_SPORT_RE = /judo|jjb|grappling|lutte|boxe|mma|sparring|dojo|randori|entra[iî]nement|s[ée]ance|muscu|footing|\bcourse\b|cardio|combat|tournoi|championnat|comp[ée]t|pes[ée]e|kin[ée]|pr[ée]pa physique/i;
+const SPORT_EV_TYPES = ["Compétition", "Stage", "Pesée", "Médical"];
+const sessLoad = (s) => (+s.rpe || 0) * (+s.duration || 0);
+const MONTH_INI = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const frInt = (n) => Math.round(n).toLocaleString("fr-FR");
+const fmtH = (min) => (min >= 600 ? frInt(min / 60) : fr1(min / 60)) + " h";
+const monShort = (ym) => dOf(ym + "-01").toLocaleDateString("fr-FR", { month: "short" });
+const dayMonth = (d) => (+d.slice(8, 10) === 1 ? "1er" : +d.slice(8, 10)) + " " + MONTHS[+d.slice(5, 7) - 1];
+const weeksLabel = (n) => (n < 14 ? plural(n, "jour") : plural(Math.floor(n / 7), "semaine") + (n % 7 ? " et " + plural(n % 7, "jour") : ""));
+
+function seasonPeriod(y) {
+    const t = todayStr(), from = y + "-01-01", end = y + "-12-31";
+    return { y, from, end, to: t < end ? t : end, future: from > t, over: end < t };
+}
+// Cumul de la saison : une seule source de séances (Cadence), donc rien n'est compté deux fois.
+// Whoop et Withings n'apportent que des mesures du jour, jamais de séances.
+const SEASON_CACHE = new WeakMap();
+function seasonStats(state, y) {
+    const t = todayStr();
+    let m = SEASON_CACHE.get(state);
+    if (!m || m.t !== t) { m = { t, v: {} }; SEASON_CACHE.set(state, m); }
+    if (m.v[y]) return m.v[y];
+    const per = seasonPeriod(y);
+    const all = (state.sessions || []).filter((s) => s && s.date && s.date <= t);
+    let firstEver = null;
+    all.forEach((s) => { if (!firstEver || s.date < firstEver) firstEver = s.date; });
+    const pick = (from, to) => all.filter((s) => s.date >= from && s.date <= to);
+    const agg = (list) => {
+        const min = list.reduce((a, s) => a + (+s.duration || 0), 0);
+        const rp = list.filter((s) => +s.rpe > 0);
+        return { n: list.length, min, load: Math.round(list.reduce((a, s) => a + sessLoad(s), 0)), rpe: rp.length ? rp.reduce((a, s) => a + +s.rpe, 0) / rp.length : null, days: new Set(list.map((s) => s.date)).size };
+    };
+    const ss = per.future ? [] : pick(per.from, per.to);
+    const cur = agg(ss);
+    // même période l'an passé, seulement si le suivi couvrait déjà toute cette période
+    const py = String(+y - 1), pFrom = py + "-01-01", pTo = py + per.to.slice(4);
+    let prev = null, prevFrom = null;
+    if (!per.future && firstEver) {
+        if (firstEver <= addDays(pFrom, 7)) prev = agg(pick(pFrom, pTo));
+        else if (firstEver < per.from) prevFrom = firstEver;
+    }
+    const curMonth = t.slice(0, 7), firstMonth = firstEver ? firstEver.slice(0, 7) : null;
+    const months = MONTHS.map((name, i) => ({ i, name, ini: MONTH_INI[i], key: y + "-" + String(i + 1).padStart(2, "0"), n: 0, min: 0, load: 0 }));
+    ss.forEach((s) => { const mo = months[+s.date.slice(5, 7) - 1]; if (!mo) return; mo.n++; mo.min += +s.duration || 0; mo.load += sessLoad(s); });
+    months.forEach((mo) => {
+        mo.load = Math.round(mo.load);
+        mo.future = mo.key > curMonth;
+        mo.partial = mo.key === curMonth;
+        mo.untracked = !firstMonth || mo.key < firstMonth; // avant le début du suivi : pas de donnée, pas un zéro
+        mo.h = mo.future || mo.untracked ? null : Math.round(mo.min / 6) / 10;
+    });
+    const byT = {};
+    ss.forEach((s) => { const k = s.type || "Autre"; const o = byT[k] || (byT[k] = { type: k, n: 0, min: 0 }); o.n++; o.min += +s.duration || 0; });
+    let types = Object.values(byT).sort((a, b) => b.min - a.min || b.n - a.n);
+    if (types.length > 6) { const rest = types.slice(5); types = [...types.slice(0, 5), { type: "Autres", n: rest.reduce((a, o) => a + o.n, 0), min: rest.reduce((a, o) => a + o.min, 0) }]; }
+    // doublons possibles : même jour, même type, même durée, même effort, mêmes notes, sans enregistrement cardio
+    const seen = {}, dups = [];
+    ss.forEach((s) => { if (s.hr) return; const k = [s.date, s.type, +s.duration || 0, +s.rpe || 0, (s.notes || "").trim(), (s.exercises || []).length].join("|"); if (seen[k]) dups.push(s); else seen[k] = 1; });
+    let best = null;
+    ss.forEach((s) => { if (!best || sessLoad(s) > sessLoad(best) || (sessLoad(s) === sessLoad(best) && s.date > best.date)) best = s; });
+    if (best && !sessLoad(best)) best = null;
+    const v = { per, cur, prev, prevFrom, py, months, types, dups, best, firstEver, sessions: ss };
+    m.v[y] = v;
+    return v;
+}
+const TREND_DEFS = [
+    ["hrv", "VFC (rMSSD)", "ms", C.hrv, 0], ["rhr", "FC de repos", "bpm", C.recovery, 0], ["sleepH", "Sommeil", "h", C.sleep, 1],
+    ["weight", "Poids", "kg", C.weight, 1], ["recovery", "Récup Whoop", "%", C.recovery, 0], ["ws", "Check-in du matin", "/100", C.gold, 0],
+];
+// 120 jours qui finissent à `end` : moyenne des 7 derniers jours mesurés, moyenne sur 120 jours, couverture
+function trendsOf(state, end) {
+    const days = []; for (let i = 119; i >= 0; i--) days.push(addDays(end, -i));
+    const daily = state.daily || {};
+    return TREND_DEFS.map(([k, label, unit, color, dec]) => {
+        const rows = days.map((d) => {
+            const day = daily[d] || {};
+            const v = k === "ws" ? wellScore(day) : day[k];
+            const ok = typeof v === "number" && isFinite(v) && (k === "ws" || k === "recovery" ? v >= 0 : v > 0);
+            return { date: d, v: ok ? v : null };
+        });
+        const vals = rows.filter((r) => r.v != null);
+        const mean = (a) => a.reduce((x, r) => x + r.v, 0) / a.length;
+        if (vals.length < 3) return { k, label, unit, color, dec, n: vals.length, rows: null };
+        const last7 = rows.slice(-7).filter((r) => r.v != null);
+        return { k, label, unit, color, dec, n: vals.length, rows, now: last7.length ? mean(last7) : null, n7: last7.length, avg: mean(vals), last: vals[vals.length - 1] };
+    });
+}
+const COVER_DEFS = [
+    ["sess", "Séances", "Cadence : saisie, séance rapide, ceinture"],
+    ["whoop", "Récup, VFC, FC de repos", "Whoop"],
+    ["sleep", "Sommeil", "Whoop ou saisie"],
+    ["weight", "Poids, masse grasse", "Withings ou saisie"],
+    ["well", "Check-in du matin", "Cadence"],
+    ["meals", "Repas", "Cadence"],
+    ["lifts", "Charges (muscu)", "Cadence"],
+];
+function coverageOf(state, per) {
+    const t = todayStr(), daily = state.daily || {};
+    const dk = Object.keys(daily).filter((d) => d <= t).sort();
+    const days = (test) => dk.filter((d) => test(daily[d] || {}));
+    const dates = (list) => [...new Set((list || []).filter((x) => x && x.date && x.date <= t).map((x) => x.date))].sort();
+    const src = {
+        sess: dates(state.sessions), lifts: dates(state.lifts),
+        whoop: days((x) => x.recovery != null || x.hrv != null || x.rhr != null),
+        sleep: days((x) => x.sleepH > 0), weight: days((x) => x.weight > 0 || x.fat > 0),
+        well: days((x) => wellScore(x) != null), meals: days((x) => (x.meals || []).length > 0),
+    };
+    return COVER_DEFS.map(([k, label, from]) => {
+        const ds = src[k];
+        return { k, label, from, first: ds[0] || null, last: ds[ds.length - 1] || null, inP: per.future ? 0 : ds.filter((d) => d >= per.from && d <= per.to).length };
+    });
+}
+function upcomingSport(all, t) {
+    const a = dayBounds(t)[0], b = dayBounds(addDays(t, 13))[1];
+    return (all || []).filter((o) => o.s < b && Math.max(o.e, o.s + 1) > a && (isComp(o) || SPORT_EV_TYPES.includes(o.type) || (!o.cad && SEASON_SPORT_RE.test(o.t || "")))).sort((x, y) => x.s - y.s);
+}
+function strengthOf(state, per) {
+    const by = {};
+    (state.lifts || []).forEach((l) => {
+        if (!l || !l.date || l.date < per.from || l.date > per.to) return;
+        const e = Math.max(0, ...(l.sets || []).filter((s) => +s.weight > 0 && +s.reps > 0).map((s) => epley(+s.weight, +s.reps)));
+        if (!e) return;
+        const o = by[l.exercise] || (by[l.exercise] = { ex: l.exercise, n: 0, best: 0, bestDate: null, first: 0, firstDate: null });
+        o.n++;
+        if (e > o.best) { o.best = e; o.bestDate = l.date; }
+        if (!o.firstDate || l.date < o.firstDate) { o.first = e; o.firstDate = l.date; }
+    });
+    return Object.values(by).sort((a, b) => b.n - a.n || b.best - a.best).slice(0, 5);
+}
+function nutritionOf(state, per) {
+    const days = []; for (let i = 0; i < 28; i++) { const d = addDays(per.to, -i); if (d >= per.from) days.push(d); }
+    const logged = days.map((d) => ((state.daily || {})[d] || {}).meals || []).filter((m) => m.length);
+    if (!logged.length) return null;
+    const avgOf = (k) => logged.reduce((a, m) => a + m.reduce((x, e) => x + (+e[k] || 0), 0), 0) / logged.length;
+    return { n: logged.length, of: days.length, kcal: avgOf("kcal"), prot: avgOf("p"), carb: avgOf("c") };
+}
+// premier jour avec une donnée (mesure, coche ou séance) : avant, rien n'est compté
+function trackStart(state) {
+    let f = null;
+    Object.keys(state.daily || {}).forEach((d) => { if (!f || d < f) f = d; });
+    (state.sessions || []).forEach((s) => { if (s && s.date && (!f || s.date < f)) f = s.date; });
+    return f;
+}
+function essentialsOf(state, suppDefs, S) {
+    const all = allHabits(state, suppDefs);
+    return (S.habits || []).map((id) => all.find((h) => h.id === id)).filter(Boolean).slice(0, 6);
+}
+// photo de fond : partagée par la page Moi et le questionnaire de saison
+function pickBgPhoto(e, L, setL) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = () => { const k = Math.min(1, 1800 / Math.max(img.width, img.height)); const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); try { localStorage.setItem(PHOTO_KEY, cv.toDataURL("image/jpeg", .82)); setL({ bg: "photo", dim: Math.max(L.dim, 25) }); toast("Photo de fond enregistrée sur cet appareil ✓"); } catch (err) { toast("Photo trop lourde pour le stockage de l'appareil.", "err"); } URL.revokeObjectURL(url); };
+    img.onerror = () => toast("Image illisible.", "err");
+    img.src = url;
+}
+function IniAv({ ini, big }) {
+    return html`<span className=${"ini-av" + (big ? " big" : "")} aria-hidden="true">${ini}</span>`;
+}
+
+/* ---- Carte d'accueil ---- */
+function SeasonCard({ state, update, suppDefs, go, open }) {
+    const t = todayStr();
+    const S = seasonOf(state);
+    const g = goalSet(S.goal) ? S.goal : null;
+    const list = essentialsOf(state, suppDefs, S);
+    const tog = (h) => { const cur = habitDone(state, h, t); update((s) => setHabit(s, h, t, !cur)); if (!cur) ding(); };
+    const nextY = +t.slice(0, 4) + (t.slice(5, 7) === "12" ? 1 : 0);
+    if (!g && !list.length) return html`<${Card} className="s2" kicker="MA SAISON" icon="flag">
+      <div className="disp" style=${{ fontSize: 19, lineHeight: 1.3 }}>Prépare ta saison ${nextY}</div>
+      <div style=${{ fontSize: 12.5, color: C.muted, lineHeight: 1.5, margin: "6px 0 12px" }}>Ton objectif n°1, tes essentiels du quotidien et tes préférences, en un seul questionnaire. Cadence remplit déjà ce qu'il sait.</div>
+      <div style=${{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="btn" style=${btnPrimary} onClick=${() => open("season")}>Répondre</button><button className="btn" style=${btnStyle} onClick=${() => go("season")}>Voir ma saison</button></div>
+    <//>`;
+    const n = g && g.date ? dayDiff(t, g.date) : null;
+    const done = list.filter((h) => habitDone(state, h, t)).length;
+    return html`<${Card} className="s2" kicker=${"MA SAISON " + (g && g.date ? g.date.slice(0, 4) : t.slice(0, 4))} icon="flag" right=${html`<button className="linkbtn" onClick=${() => go("season")}>Saison →</button>`}>
+      ${g ? html`<div style=${{ display: "flex", alignItems: "center", gap: 14 }}>
+        ${n != null && html`<div className="num comp-n">${n > 0 ? "J-" + n : n === 0 ? "J" : "✓"}</div>`}
+        <div style=${{ flex: 1, minWidth: 0 }}>
+          <div className="disp" style=${{ fontSize: 19, overflowWrap: "anywhere" }}>${g.name || "Objectif n°1"}</div>
+          <div style=${{ fontSize: 12, color: C.muted, marginTop: 2 }}>${n == null ? "date à préciser" : n < 0 ? "passé le " + fmtShort(g.date) + " · fixe le prochain" : fmtShort(g.date) + " · " + weeksLabel(n)}${g.target ? " · " + g.target : ""}</div>
+        </div>
+      </div>` : html`<button className="linkbtn" onClick=${() => open("season")}>Fixer mon objectif n°1 →</button>`}
+      ${list.length > 0 ? html`<div style=${{ marginTop: 14 }}>
+        <div className="kick" style=${{ marginBottom: 8 }}>Essentiels du jour · ${done}/${list.length}</div>
+        <div className="ess-chips">${list.map((h) => { const on = habitDone(state, h, t); return html`<button key=${h.id} className=${"ess-chip" + (on ? " on" : "")} onClick=${() => tog(h)} aria-pressed=${on}><span className="ess-dot">${on && html`<${Ico} n="check" s=${11} w=${2.6} />`}</span><span>${h.name}</span></button>`; })}</div>
+      </div>` : html`<div style=${{ marginTop: 12 }}><button className="linkbtn" onClick=${() => open("season")}>Choisir mes essentiels →</button></div>`}
+    <//>`;
+}
+
+/* ---- Page Saison ---- */
+function SeasonPage(P) {
+    const { state, update, suppDefs, cal, go, open } = P;
+    const t = todayStr(), cy = t.slice(0, 4);
+    const S = seasonOf(state);
+    const years = useMemo(() => {
+        const ys = new Set([cy]);
+        if (S.goal && /^\d{4}/.test(S.goal.date || "")) ys.add(S.goal.date.slice(0, 4));
+        (state.sessions || []).forEach((s) => { if (s && s.date && s.date <= t) ys.add(s.date.slice(0, 4)); });
+        return [...ys].filter((v) => /^\d{4}$/.test(v) && v <= String(+cy + 1)).sort().slice(-3);
+    }, [state.sessions, S.goal, cy]);
+    const [y, setY] = useState(cy);
+    const st = useMemo(() => seasonStats(state, y), [state, y]);
+    const per = st.per;
+    const end = per.future ? t : per.to;
+    const trends = useMemo(() => trendsOf(state, end), [state, end]);
+    const cov = useMemo(() => coverageOf(state, per), [state, y]);
+    const ess = essentialsOf(state, suppDefs, S);
+    const up = useMemo(() => upcomingSport(cal && cal.all, t), [cal && cal.all, t]);
+    const ini = initialsOf(state);
+    const feat = S.featured === "" ? null : S.featured === "auto" ? st.best : (state.sessions || []).find((x) => x.id === S.featured) || null;
+    // ce qui manque : chaque ligne dit quoi et mène à l'endroit où le compléter
+    const miss = [];
+    const ask = () => open("season");
+    const g = S.goal;
+    const ago = (d) => (d ? dayDiff(d, t) : Infinity);
+    const cv = Object.fromEntries(cov.map((c) => [c.k, c]));
+    if (!goalSet(g)) miss.push(["Ton objectif n°1 : nom, date et résultat visé", "Répondre", ask]);
+    else {
+        if (!g.date) miss.push(["La date de ton objectif n°1", "Ajouter", ask]);
+        if (!g.target) miss.push(["Le résultat que tu vises", "Ajouter", ask]);
+        if (!S.best) miss.push(["Ton meilleur résultat à ce niveau", "Ajouter", ask]);
+    }
+    if (!ess.length) miss.push(["Tes essentiels du quotidien (6 au maximum)", "Choisir", ask]);
+    if (S.featured && S.featured !== "auto" && !feat) miss.push(["La séance phare choisie n'existe plus", "Changer", ask]);
+    if (!cv.whoop.last) miss.push([srcConnected("whoop") ? "Aucune VFC ni récup : lance une synchro Whoop" : "Aucune VFC ni récup : Whoop n'est pas connecté", srcConnected("whoop") ? "Corps" : "Connexions", () => go(srcConnected("whoop") ? "body" : "me")]);
+    else if (ago(cv.whoop.last) > 3) miss.push([`Pas de VFC depuis le ${fmtShort(cv.whoop.last)} : synchronise Whoop`, "Corps", () => go("body")]);
+    if (!cv.sleep.last || ago(cv.sleep.last) > 3) miss.push([cv.sleep.last ? `Sommeil non renseigné depuis le ${fmtShort(cv.sleep.last)}` : "Aucune nuit de sommeil enregistrée", "Corps", () => go("body")]);
+    const wc = +state.settings.weightClass || 0;
+    if (!cv.weight.last) miss.push([srcConnected("withings") ? "Aucune pesée : lance une synchro Withings" : "Aucune pesée : Withings n'est pas connecté", srcConnected("withings") ? "Corps" : "Connexions", () => go(srcConnected("withings") ? "body" : "me")]);
+    else if (wc && ago(cv.weight.last) > 14) miss.push([`Pas de pesée depuis le ${fmtShort(cv.weight.last)} (catégorie −${wc} kg)`, "Corps", () => go("body")]);
+    if (!cv.well.last || ago(cv.well.last) > 3) miss.push([cv.well.last ? `Pas de check-in du matin depuis le ${fmtShort(cv.well.last)} : il compte pour 40 % de ta disponibilité` : "Aucun check-in du matin : il compte pour 40 % de ta disponibilité", "Accueil", () => go("home")]);
+    if (!cv.meals.last || ago(cv.meals.last) > 14) miss.push(["Aucun repas noté depuis 14 jours : protéines et glucides non calculés", "Nutrition", () => go("nutrition")]);
+    if (!per.future && !cv.lifts.inP) miss.push(["Aucune charge de muscu notée cette saison : pas de 1RM estimé", "Training", () => go("training")]);
+    if (!up.length) miss.push(["Aucune séance ni compétition dans l'agenda sur les 14 prochains jours", "Agenda", () => go("agenda")]);
+    if (st.prevFrom) miss.push([`Comparaison avec ${st.py} impossible : ton suivi a commencé le ${dayMonth(st.prevFrom)} ${st.prevFrom.slice(0, 4)}`, null, null]);
+    if (st.dups.length) miss.push([`${plural(st.dups.length, "séance identique", "séances identiques")} à une autre du même jour : doublon possible (dernière le ${fmtShort(st.dups[st.dups.length - 1].date)})`, "Training", () => go("training")]);
+    const sub = per.future ? `Commence le 1er janvier, dans ${plural(dayDiff(t, per.from), "jour")}` : per.over ? `Du 1er janvier au 31 décembre ${y} · saison terminée` : `Du 1er janvier au ${dayMonth(per.to)} · ${plural(dayDiff(per.from, per.to) + 1, "jour")}`;
+    return html`<div>
+      <${PageHeader} kicker=${"CADENCE · SAISON " + y} title=${"Saison *" + y + "*"} sub=${sub} right=${html`${years.length > 1 && html`<div className="seg-years" role="group" aria-label="Saison">${years.map((yy) => html`<${Pill} key=${yy} active=${yy === y} onClick=${() => setY(yy)}>${yy}<//>`)}</div>`}<${Pill} icon="pencil" onClick=${ask}>Mes réponses<//>${ini && html`<${IniAv} ini=${ini} big=${true} />`}`} />
+      <div className="hgrid">
+        <${GoalHero} state=${state} S=${S} cal=${cal} open=${open} />
+        <${EssentialsCard} state=${state} update=${update} suppDefs=${suppDefs} S=${S} list=${ess} per=${per} open=${open} />
+        <${SeasonNumbers} state=${state} st=${st} go=${go} />
+        ${st.types.length > 0 && html`<${TypesCard} st=${st} />`}
+        ${feat && html`<${FeaturedCard} s=${feat} auto=${S.featured === "auto"} showHr=${S.showHr !== false} />`}
+        <${TrendsCard} trends=${trends} end=${end} />
+        ${up.length > 0 && html`<${UpcomingCard} up=${up} go=${go} />`}
+        <${StrengthSeason} state=${state} per=${per} go=${go} />
+        <${NutriSeason} state=${state} per=${per} />
+        <${CoverageCard} cov=${cov} per=${per} />
+        <${MissingCard} miss=${miss} />
+      </div>
+    </div>`;
+}
+function Fact({ icon, label, v }) {
+    return html`<div className="sea-fact"><${Ico} n=${icon} s=${15} /><div style=${{ minWidth: 0 }}><div className="kick" style=${{ fontSize: 9.5 }}>${label}</div><div style=${{ fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere" }}>${v}</div></div></div>`;
+}
+function GoalHero({ state, S, cal, open }) {
+    const t = todayStr(), g = S.goal;
+    if (!goalSet(g)) return html`<${Card} className="s2" kicker="OBJECTIF N°1" icon="flag">
+      <div className="disp" style=${{ fontSize: 20, lineHeight: 1.3 }}>Quel est ton objectif n°1 ?</div>
+      <div style=${{ fontSize: 12.5, color: C.muted, lineHeight: 1.5, margin: "6px 0 12px" }}>La compétition qui compte le plus, sa date et le résultat que tu vises. Cadence en tire le compte à rebours et la date de début de l'affûtage.</div>
+      <button className="btn" style=${btnPrimary} onClick=${() => open("season")}>Préparer ma saison</button>
+    <//>`;
+    const n = g.date ? dayDiff(t, g.date) : null;
+    const wc = +state.settings.weightClass || 0;
+    const t0 = dayBounds(t)[0];
+    const others = ((cal && cal.all) || []).filter((o) => o.s >= t0 && isComp(o) && isoOf(new Date(o.s)) !== g.date).slice(0, 3);
+    return html`<${Card} className="s2" kicker="OBJECTIF N°1" icon="flag" right=${html`<button className="linkbtn" onClick=${() => open("season")}>Modifier</button>`}>
+      <div style=${{ display: "flex", alignItems: "center", gap: 14 }}>
+        ${n != null && html`<div className="num comp-n">${n > 0 ? "J-" + n : n === 0 ? "J" : "✓"}</div>`}
+        <div style=${{ flex: 1, minWidth: 0 }}>
+          <div className="disp" style=${{ fontSize: 21, overflowWrap: "anywhere" }}>${g.name || "Objectif n°1"}</div>
+          <div style=${{ fontSize: 12, color: C.muted, marginTop: 2 }}>${g.date ? fmtLong(g.date) + " " + g.date.slice(0, 4) + (n > 0 ? " · dans " + weeksLabel(n) : "") : "date à préciser"}</div>
+        </div>
+      </div>
+      ${(g.target || S.best || wc > 0) && html`<div className="sea-facts">
+        ${g.target && html`<${Fact} icon="target" label="Résultat visé" v=${g.target} />`}
+        ${S.best && html`<${Fact} icon="medal" label="Meilleur résultat" v=${S.best} />`}
+        ${wc > 0 && html`<${Fact} icon="scale" label="Catégorie" v=${"−" + wc + " kg"} />`}
+      </div>`}
+      ${n != null && n > 14 && html`<div className="comp-taper"><${Ico} n="timer" s=${16} /><span style=${{ flex: 1 }}>Affûtage à partir du <b>${fmtShort(addDays(g.date, -14))}</b> : 2 semaines à volume réduit de 41 à 60 %, intensité gardée.</span><${Why} id="taper" label="?" /></div>`}
+      ${n != null && n >= 0 && n <= 14 && html`<div className="comp-taper"><${Ico} n="timer" s=${16} /><span style=${{ flex: 1 }}>${n === 0 ? "C'est le jour J." : "Tu es dans les 2 semaines d'affûtage : volume réduit de 41 à 60 %, intensité et fréquence gardées."}</span><${Why} id="taper" label="?" /></div>`}
+      ${n != null && n < 0 && html`<div className="comp-taper"><${Ico} n="flag" s=${16} /><span style=${{ flex: 1 }}>Objectif passé le ${fmtShort(g.date)}. Fixe le prochain pour relancer le compte à rebours.</span><button className="linkbtn" onClick=${() => open("season")}>Fixer</button></div>`}
+      ${others.length > 0 && html`<div style=${{ fontSize: 12, color: C.muted, marginTop: 10, lineHeight: 1.5 }}>Autres compétitions prévues : ${others.map((o) => o.t + " (" + fmtShort(isoOf(new Date(o.s))) + ")").join(" · ")}</div>`}
+    <//>`;
+}
+function EssentialsCard({ state, update, suppDefs, list, per, open }) {
+    const t = todayStr();
+    const ts = trackStart(state);
+    const start = ts && ts > per.from ? ts : per.from;
+    const days = useMemo(() => { const out = []; if (!per.future) for (let d = start; d <= per.to; d = addDays(d, 1)) out.push(d); return out; }, [start, per.to, per.future]);
+    const rates = useMemo(() => list.map((h) => habitRate(state, [h], days)), [state, list.map((h) => h.id).join(), days]);
+    if (!list.length) return html`<${Card} className="s2" kicker="ESSENTIELS DU QUOTIDIEN" icon="check">
+      <div className="disp" style=${{ fontSize: 20, lineHeight: 1.3 }}>Tes 6 essentiels</div>
+      <div style=${{ fontSize: 12.5, color: C.muted, lineHeight: 1.5, margin: "6px 0 12px" }}>Choisis jusqu'à 6 habitudes à cocher chaque jour : sommeil, check-in, protéines, prévention… Cadence suit ton taux sur la saison.</div>
+      <button className="btn" style=${btnStyle} onClick=${() => open("season")}>Choisir mes essentiels</button>
+    <//>`;
+    const tog = (h) => { const cur = habitDone(state, h, t); update((s) => setHabit(s, h, t, !cur)); if (!cur) ding(); };
+    const done = list.filter((h) => habitDone(state, h, t)).length;
+    return html`<${Card} className="s2" kicker=${"ESSENTIELS · AUJOURD'HUI " + done + "/" + list.length} icon="check" right=${html`<button className="linkbtn" onClick=${() => open("season")}>Changer</button>`}>
+      <div className="ess-list">${list.map((h, i) => { const on = habitDone(state, h, t); const sk = habitStreak(state, h, t); const r = rates[i]; return html`<div key=${h.id} className="ess-row">
+        <${CheckCircle} on=${on} onClick=${() => tog(h)} label=${(on ? "Décocher " : "Cocher ") + h.name} />
+        <div style=${{ minWidth: 0 }}>
+          <div className="ess-name">${h.name}${sk > 1 && html` <span className="streak"><${Ico} n="flame" s=${12} />${sk}</span>`}</div>
+          ${r != null && html`<div className="ess-meter" title=${"Taux sur la saison : " + Math.round(r * 100) + " %"}><${PBar} pct=${r * 100} h=${4} /></div>`}
+        </div>
+        <span className="mono ess-pct">${r != null ? Math.round(r * 100) + " %" : "—"}</span>
+      </div>`; })}</div>
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>${per.future ? "Le taux de la saison démarrera le 1er janvier." : (start > per.from ? `Taux depuis le ${dayMonth(start)} (début de ton suivi)` : "Taux depuis le 1er janvier") + " ; une habitude cochée à la main compte depuis sa première coche."}</div>
+    <//>`;
+}
+function SeasonNumbers({ st, go }) {
+    const { per, cur, prev, py } = st;
+    const [table, setTable] = useState(false);
+    const acc = "var(--accent)";
+    if (per.future || !cur.n) return html`<${Card} className="s4" kicker=${"SAISON " + per.y + " · DEPUIS LE 1ER JANVIER"} icon="trend">
+      <div style=${{ fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>${per.future ? `La saison ${per.y} commence dans ${plural(dayDiff(todayStr(), per.from), "jour")}. Tes chiffres apparaîtront dès ta première séance.` : "Aucune séance notée depuis le 1er janvier."}</div>
+      ${!per.future && html`<button className="btn" style=${{ ...btnStyle, marginTop: 12 }} onClick=${() => go("training")}>Noter une séance</button>`}
+    <//>`;
+    const yoy = (a, b) => (b > 0 ? Math.round((a - b) / b * 100) : null);
+    const tiles = [
+        [String(cur.n), "séances", prev ? yoy(cur.n, prev.n) : null],
+        [fmtH(cur.min), "d'entraînement", prev ? yoy(cur.min, prev.min) : null],
+        [frInt(cur.load), "UA de charge (effort × min)", prev ? yoy(cur.load, prev.load) : null],
+        [cur.rpe != null ? fr1(cur.rpe) : "—", "effort moyen sur 10", null],
+    ];
+    const data = st.months.map((m) => ({ ...m }));
+    const hs = data.filter((m) => m.h != null).map((m) => m.h);
+    const max = hs.length ? Math.max(...hs) : 0;
+    const MonthTip = ({ active, payload }) => {
+        if (!active || !payload || !payload.length) return null;
+        const m = payload[0].payload;
+        return html`<div style=${{ ...tipStyle, padding: "8px 11px" }}><div style=${{ color: C.gold, fontSize: 11, fontWeight: 600, marginBottom: 3 }}>${m.name} ${per.y}${m.partial ? " (en cours)" : ""}</div>${m.h == null ? html`<div>${m.future ? "à venir" : "avant le début de ton suivi"}</div>` : html`<div>${plural(m.n, "séance")} · ${fmtH(m.min)}</div><div style=${{ color: C.muted }}>${frInt(m.load)} UA</div>`}</div>`;
+    };
+    const capLabel = (p) => (p.value != null && p.value === max && max > 0 ? html`<text x=${p.x + p.width / 2} y=${p.y - 6} textAnchor="middle" fill=${C.muted} fontSize="11" fontFamily="Inter">${fr1(p.value)} h</text>` : null);
+    return html`<${Card} className="s4" kicker=${"SAISON " + per.y + " · DEPUIS LE 1ER JANVIER"} icon="trend" right=${html`<button className="linkbtn" onClick=${() => setTable(!table)} aria-pressed=${table}>${table ? "Graphique" : "Tableau"}</button>`}>
+      <div className="numgrid">${tiles.map(([v, l, d], i) => html`<div key=${i} className="numtile"><div className="num" style=${{ fontSize: 26, lineHeight: 1 }}>${v}</div><div className="numlbl">${l}${d != null && html`<br /><b>${(d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(d)} %</b> vs ${py} à la même date`}</div></div>`)}</div>
+      <div style=${{ fontSize: 12, color: C.muted, margin: "10px 0 4px" }}>${plural(cur.days, "jour")} d'entraînement · heures par mois</div>
+      ${table ? html`<div className="sea-scroll"><table className="sea-table">
+        <thead><tr><th>Mois</th><th>Séances</th><th>Heures</th><th>Charge (UA)</th></tr></thead>
+        <tbody>${data.filter((m) => !m.future).map((m) => html`<tr key=${m.key}><td>${m.name}${m.partial ? " (en cours)" : ""}</td>${m.h == null ? html`<td colSpan="3" style=${{ color: C.faint }}>avant ton suivi</td>` : html`<td className="mono">${m.n}</td><td className="mono">${fr1(m.min / 60)}</td><td className="mono">${frInt(m.load)}</td>`}</tr>`)}</tbody>
+      </table></div>` : html`<div role="img" aria-label=${"Heures d'entraînement par mois en " + per.y + ". Le tableau donne chaque valeur."}><${ResponsiveContainer} width="100%" height=${180}>
+        <${BarChart} data=${data} margin=${{ top: 20, right: 4, left: 0, bottom: 0 }}>
+          <${CartesianGrid} stroke=${C.lineSoft} vertical=${false} />
+          <${XAxis} dataKey="ini" interval=${0} tickLine=${false} axisLine=${false} tick=${{ fill: C.faint, fontSize: 11, fontFamily: "Inter" }} />
+          <${YAxis} ...${axisP} width=${42} allowDecimals=${false} tickFormatter=${(v) => v + " h"} />
+          <${Tooltip} cursor=${{ fill: "rgba(255,255,255,.06)" }} content=${html`<${MonthTip} />`} />
+          <${Bar} dataKey="h" fill=${acc} radius=${[4, 4, 0, 0]} maxBarSize=${24} isAnimationActive=${false} label=${capLabel} />
+        <//>
+      <//></div>`}
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 6, lineHeight: 1.45 }}>Source : tes séances Cadence, une seule source, donc rien n'est compté deux fois.${prev ? ` Comparaison avec le 1er janvier → ${dayMonth(per.to)} ${py}.` : ""}</div>
+    <//>`;
+}
+function TypesCard({ st }) {
+    const tot = st.types.reduce((a, o) => a + o.min, 0);
+    const max = Math.max(...st.types.map((o) => o.min), 1);
+    return html`<${Card} className="s2" kicker="RÉPARTITION PAR TYPE" icon="dumbbell">
+      <div className="sea-types">${st.types.map((o) => html`<div key=${o.type} className="type-row" title=${`${o.type} : ${fmtH(o.min)} · ${plural(o.n, "séance")} · ${tot ? Math.round(o.min / tot * 100) : 0} % du temps`}>
+        <span className="type-name">${o.type}</span>
+        <span className="type-track"><span style=${{ width: Math.max(2, o.min / max * 100) + "%" }} /></span>
+        <span className="mono type-v">${fmtH(o.min)}</span>
+      </div>`)}</div>
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Heures depuis le 1er janvier, de la plus grande à la plus petite.</div>
+    <//>`;
+}
+function FeaturedCard({ s, auto, showHr }) {
+    const hr = s.hr || null;
+    const curve = showHr && hr && hr.samples && hr.samples.length > 1 ? hr.samples : null;
+    const HrTip = ({ active, payload }) => (active && payload && payload.length ? html`<div style=${{ ...tipStyle, padding: "6px 10px" }}>${Math.floor(payload[0].payload.x / 60)} min : <b>${payload[0].payload.y} bpm</b></div>` : null);
+    return html`<${Card} className="s2" kicker="SÉANCE PHARE" icon="star">
+      <div className="disp" style=${{ fontSize: 20 }}>${s.type || "Séance"}</div>
+      <div style=${{ fontSize: 12, color: C.muted, marginTop: 2 }}>${fmtLong(s.date)} ${s.date.slice(0, 4)}${auto ? " · choisie automatiquement : la plus grosse charge de la saison" : " · choisie par toi"}</div>
+      <div className="sea-facts">
+        ${+s.duration > 0 && html`<${Fact} icon="timer" label="Durée" v=${s.duration + " min"} />`}
+        ${+s.rpe > 0 && html`<${Fact} icon="flame" label="Effort" v=${s.rpe + " / 10"} />`}
+        ${sessLoad(s) > 0 && html`<${Fact} icon="trend" label="Charge" v=${frInt(sessLoad(s)) + " UA"} />`}
+        ${hr && hr.avg > 0 && html`<${Fact} icon="heart" label="FC moyenne" v=${hr.avg + " bpm"} />`}
+        ${hr && hr.max > 0 && html`<${Fact} icon="pulse" label="FC max" v=${hr.max + " bpm"} />`}
+        ${(s.exercises || []).length > 0 && html`<${Fact} icon="dumbbell" label="Exercices" v=${String(s.exercises.length)} />`}
+      </div>
+      ${s.notes && html`<div style=${{ fontSize: 12.5, color: C.muted, marginTop: 10, fontStyle: "italic", overflowWrap: "anywhere" }}>« ${s.notes} »</div>`}
+      ${curve && html`<div style=${{ marginTop: 10 }} role="img" aria-label=${"Courbe de fréquence cardiaque : moyenne " + (hr.avg || "—") + " bpm, max " + (hr.max || "—") + " bpm"}><${ResponsiveContainer} width="100%" height=${110}>
+        <${LineChart} data=${curve} margin=${{ top: 6, right: 6, left: -14, bottom: 0 }}>
+          <${CartesianGrid} stroke=${C.lineSoft} vertical=${false} />
+          <${XAxis} dataKey="x" type="number" domain=${["dataMin", "dataMax"]} tickFormatter=${(v) => Math.round(v / 60) + " min"} tickLine=${false} axisLine=${false} tick=${{ fill: C.faint, fontSize: 10, fontFamily: "Inter" }} minTickGap=${30} />
+          <${YAxis} ...${axisP} width=${34} domain=${["dataMin - 5", "dataMax + 5"]} allowDecimals=${false} />
+          <${Tooltip} content=${html`<${HrTip} />`} />
+          <${Line} type="monotone" dataKey="y" stroke=${C.danger} strokeWidth=${2} dot=${false} isAnimationActive=${false} />
+        <//>
+      <//></div>`}
+      ${!curve && hr && hr.samples && hr.samples.length > 1 && html`<div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Courbe cardio masquée (réglage du questionnaire).</div>`}
+    <//>`;
+}
+function TrendsCard({ trends, end }) {
+    const [table, setTable] = useState(false);
+    const shown = trends.filter((x) => x.rows);
+    const fmt = (x, v) => (v == null ? "—" : x.dec ? fr1(v) : frInt(v));
+    const months = useMemo(() => { const out = []; for (let i = 119; i >= 0; i -= 1) { const k = addDays(end, -i).slice(0, 7); if (!out.includes(k)) out.push(k); } return out; }, [end]);
+    if (!shown.length) return html`<${Card} className="s4" kicker="120 DERNIERS JOURS" icon="pulse">
+      <div style=${{ fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>Pas encore assez de mesures (VFC, sommeil, poids, check-in) sur les 120 derniers jours. Il en faut au moins 3 par indicateur.</div>
+    <//>`;
+    const Spark = ({ x }) => {
+        const TipS = ({ active, payload }) => (active && payload && payload.length && payload[0].payload.v != null ? html`<div style=${{ ...tipStyle, padding: "5px 9px" }}>${fmtShort(payload[0].payload.date)} : <b>${fmt(x, payload[0].payload.v)} ${x.unit}</b></div>` : null);
+        const sparse = x.n < 60;
+        return html`<${ResponsiveContainer} width="100%" height=${46}>
+          <${LineChart} data=${x.rows} margin=${{ top: 5, right: 4, left: 4, bottom: 2 }}>
+            <${YAxis} hide=${true} domain=${["dataMin", "dataMax"]} />
+            <${Tooltip} content=${html`<${TipS} />`} cursor=${{ stroke: "rgba(255,255,255,.3)", strokeWidth: 1 }} />
+            <${Line} type="monotone" dataKey="v" stroke=${x.color} strokeWidth=${2} dot=${sparse ? { r: 2, fill: x.color, strokeWidth: 0 } : false} connectNulls=${true} isAnimationActive=${false} />
+          <//>
+        <//>`;
+    };
+    return html`<${Card} className="s4" kicker="120 DERNIERS JOURS" icon="pulse" right=${html`<button className="linkbtn" onClick=${() => setTable(!table)} aria-pressed=${table}>${table ? "Graphiques" : "Tableau"}</button>`}>
+      ${table ? html`<div className="sea-scroll"><table className="sea-table">
+        <thead><tr><th>Moyenne par mois</th>${months.map((m) => html`<th key=${m}>${monShort(m)}</th>`)}</tr></thead>
+        <tbody>${shown.map((x) => html`<tr key=${x.k}><td>${x.label} (${x.unit.replace("/", "")})</td>${months.map((m) => { const v = x.rows.filter((r) => r.v != null && r.date.slice(0, 7) === m); return html`<td key=${m} className="mono">${v.length ? fmt(x, v.reduce((a, r) => a + r.v, 0) / v.length) : "—"}</td>`; })}</tr>`)}</tbody>
+      </table></div>` : html`<div className="trend-grid">${shown.map((x) => html`<div key=${x.k} className="trend-tile">
+        <div className="kick" style=${{ fontSize: 9.5 }}>${x.label}</div>
+        <div style=${{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 4 }}>
+          <span className="num" style=${{ fontSize: 22, lineHeight: 1 }}>${fmt(x, x.now != null ? x.now : x.last.v)}</span><span style=${{ fontSize: 11, color: C.muted }}>${x.unit}</span>
+        </div>
+        <div style=${{ fontSize: 10.5, color: C.faint, marginTop: 2 }}>${x.now != null ? `moy. 7 j (${x.n7} mesure${x.n7 > 1 ? "s" : ""})` : `dernière le ${fmtShort(x.last.date)}`}</div>
+        <${Spark} x=${x} />
+        <div style=${{ display: "flex", justifyContent: "space-between", gap: 6, fontSize: 10.5, color: C.faint }}><span>moy. 120 j : ${fmt(x, x.avg)}</span><span>${x.n}/120 j</span></div>
+      </div>`)}</div>`}
+      ${trends.some((x) => !x.rows) && html`<div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Pas assez de mesures pour : ${trends.filter((x) => !x.rows).map((x) => x.label.toLowerCase()).join(", ")}.</div>`}
+    <//>`;
+}
+function UpcomingCard({ up, go }) {
+    return html`<${Card} className="s2" kicker="14 PROCHAINS JOURS" icon="calendar" right=${html`<button className="linkbtn" onClick=${() => go("agenda")}>Agenda →</button>`}>
+      <div style=${{ display: "flex", flexDirection: "column", gap: 2 }}>${up.slice(0, 7).map((o, i) => html`<div key=${(o.id || o.t) + i} className="up-row">
+        <span className="mono up-d">${fmtShort(isoOf(new Date(o.s)))}</span>
+        <span className="up-dot" style=${{ background: o.col || C.gold }} />
+        <span style=${{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>${o.t}<span style=${{ color: C.faint, fontSize: 11 }}>${o.ad ? "" : " · " + hm(o.s)}${isComp(o) ? " · compétition" : ""}</span></span>
+      </div>`)}</div>
+      ${up.length > 7 && html`<div style=${{ fontSize: 11, color: C.faint, marginTop: 6 }}>et ${up.length - 7} autres dans l'agenda</div>`}
+    <//>`;
+}
+function StrengthSeason({ state, per, go }) {
+    const rows = useMemo(() => strengthOf(state, per), [state.lifts, per.from, per.to]);
+    if (!rows.length) return null;
+    return html`<${Card} className="s2" kicker="FORCE · 1RM ESTIMÉ" icon="dumbbell" right=${html`<button className="linkbtn" onClick=${() => go("training")}>Charges →</button>`}>
+      <div style=${{ display: "flex", flexDirection: "column", gap: 2 }}>${rows.map((o) => html`<div key=${o.ex} className="up-row">
+        <span style=${{ flex: 1, minWidth: 0, fontWeight: 500 }}>${o.ex}<span style=${{ color: C.faint, fontSize: 11 }}> · ${plural(o.n, "séance")}</span></span>
+        <span className="mono" style=${{ fontWeight: 600 }}>${o.best} kg</span>
+        ${o.n > 1 && o.bestDate > o.firstDate && o.best > o.first && html`<span className="mono" style=${{ fontSize: 11.5, color: C.muted, minWidth: 92, textAlign: "right" }}>+${o.best - o.first} kg depuis le ${fmtShort(o.firstDate)}</span>`}
+      </div>`)}</div>
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Meilleure série de la saison, convertie en 1RM avec la formule d'Epley.</div>
+    <//>`;
+}
+function NutriSeason({ state, per }) {
+    const nu = useMemo(() => nutritionOf(state, per), [state.daily, per.from, per.to]);
+    if (!nu) return null;
+    const w = lastVal(state, "weight", 30);
+    return html`<${Card} className="s2" kicker="NUTRITION · 28 DERNIERS JOURS" icon="fork">
+      <div className="sea-facts" style=${{ marginTop: 0 }}>
+        <${Fact} icon="flame" label="Calories / jour" v=${frInt(nu.kcal) + " kcal"} />
+        <${Fact} icon="leaf" label="Protéines / jour" v=${frInt(nu.prot) + " g" + (w ? " · " + fr1(nu.prot / +w.v) + " g/kg" : "")} />
+        <${Fact} icon="cookie" label="Glucides / jour" v=${frInt(nu.carb) + " g" + (w ? " · " + fr1(nu.carb / +w.v) + " g/kg" : "")} />
+      </div>
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Moyenne des ${plural(nu.n, "jour")} notés sur ${nu.of}${w ? ", poids du " + fmtShort(w.date) : ", sans pesée récente pour le g/kg"}.</div>
+    <//>`;
+}
+function CoverageCard({ cov, per }) {
+    const pd = per.future ? 0 : dayDiff(per.from, per.to) + 1;
+    return html`<${Card} className="s2" kicker="COUVERTURE DES DONNÉES" icon="link">
+      <div style=${{ fontSize: 12, color: C.muted, marginBottom: 8 }}>${per.future ? `Saison ${per.y} pas encore commencée.` : `Période : 1er janvier → ${dayMonth(per.to)} (${plural(pd, "jour")})`}</div>
+      <div className="sea-scroll"><table className="sea-table cov">
+        <thead><tr><th>Donnée</th><th>Jours</th><th>Dernière</th></tr></thead>
+        <tbody>${cov.map((c) => html`<tr key=${c.k}><td>${c.label}<div style=${{ fontSize: 10.5, color: C.faint }}>${c.from}</div></td><td className="mono">${c.inP}${pd ? html`<span style=${{ color: C.faint }}> / ${pd}</span>` : ""}</td><td className="mono">${c.last ? fmtShort(c.last) : "—"}</td></tr>`)}</tbody>
+      </table></div>
+      <div style=${{ fontSize: 11, color: C.faint, marginTop: 8, lineHeight: 1.45 }}>Whoop : ${srcConnected("whoop") ? agoLabel(srcSyncedAt("whoop")) : "non connecté"} · Withings : ${srcConnected("withings") ? agoLabel(srcSyncedAt("withings")) : "non connecté"}. Whoop et Withings n'ajoutent que des mesures du jour, jamais de séances.</div>
+    <//>`;
+}
+function MissingCard({ miss }) {
+    return html`<${Card} className="s2" kicker="CE QUI MANQUE" icon="info">
+      ${miss.length ? html`<div>${miss.map(([txt, lbl, fn], i) => html`<div key=${i} className="miss-row"><span className="miss-dot" /><span style=${{ flex: 1, minWidth: 0 }}>${txt}</span>${lbl && html`<button className="pill mini" onClick=${fn}>${lbl}</button>`}</div>`)}</div>
+        <div style=${{ fontSize: 11, color: C.faint, marginTop: 8 }}>Cadence n'invente aucun chiffre : ce qui manque reste caché ailleurs sur la page.</div>`
+        : html`<div style=${{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}><${Ico} n="check" s=${16} c=${C.recovery} />Rien ne manque : tes réponses et tes sources sont à jour.</div>`}
+    <//>`;
+}
+
+/* ---- Questionnaire de saison : tout en une fois, déjà rempli avec ce que Cadence sait ---- */
+function SeasonSetup({ state, update, suppDefs, cal, onClose }) {
+    const t = todayStr(), cy = t.slice(0, 4);
+    const S0 = seasonOf(state);
+    const L = { ...DEFAULT_LOOK, ...state.settings.look };
+    const [goal, setGoal] = useState({ name: "", date: "", target: "", ...(S0.goal || {}) });
+    const [best, setBest] = useState(S0.best || "");
+    const [wc, setWc] = useState(state.settings.weightClass ? String(state.settings.weightClass) : "");
+    const [hab, setHab] = useState((S0.habits || []).slice(0, 6));
+    const [feat, setFeat] = useState(S0.featured == null ? "auto" : S0.featured);
+    const [showHr, setShowHr] = useState(S0.showHr !== false);
+    const [ini, setIni] = useState(state.settings.initials || "");
+    const [acc, setAcc] = useState(L.accent);
+    const [hid, setHid] = useState(hiddenTabs(state));
+    const [toAgenda, setToAgenda] = useState(true);
+    const all = (cal && cal.all) || [];
+    const t0 = dayBounds(t)[0];
+    const comps = all.filter((o) => o.s >= t0 && isComp(o)).slice(0, 4);
+    const goalsDated = (state.goals || []).filter((x) => x.deadline && x.deadline >= t && !x.doneAt).slice(0, 3);
+    const inAgenda = (d) => all.some((o) => isComp(o) && isoOf(new Date(o.s)) === d);
+    const st = seasonStats(state, cy);
+    const habits = allHabits(state, suppDefs);
+    const sess = (state.sessions || []).filter((s) => s && s.date && s.date <= t).slice().sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 80);
+    const featObj = feat && feat !== "auto" ? (state.sessions || []).find((s) => s.id === feat) : null;
+    if (featObj && !sess.includes(featObj)) sess.push(featObj);
+    const setLnow = (p) => update((s) => { s.settings = { ...s.settings, look: { ...DEFAULT_LOOK, ...s.settings.look, ...p } }; return s; });
+    const togHab = (id) => { if (hab.includes(id)) setHab(hab.filter((x) => x !== id)); else if (hab.length >= 6) toast("6 essentiels au maximum : retire-en un d'abord.", "err"); else setHab([...hab, id]); };
+    const pickGoal = (name, date) => setGoal({ ...goal, name, date });
+    const past = goal.date && goal.date < t;
+    const save = () => {
+        const name = (goal.name || "").trim(), target = (goal.target || "").trim(), date = goal.date || "";
+        const g = name || date ? { name, date, target } : null;
+        const wcRaw = String(wc).trim(), wcN = parseFloat(wcRaw.replace(",", "."));
+        const addEv = !!(g && date && date >= t && toAgenda && !inAgenda(date));
+        update((s) => {
+            const keepWc = wcRaw === "" ? "" : wcN > 20 && wcN < 200 ? wcN : s.settings.weightClass;
+            s.settings = { ...s.settings, season: { goal: g, best: best.trim(), habits: hab.slice(0, 6), featured: feat, showHr }, initials: cleanInitials(ini), hiddenTabs: hid.filter((id) => !NAV_LOCKED.includes(id)), weightClass: keepWc, look: { ...DEFAULT_LOOK, ...s.settings.look, accent: acc } };
+            if (addEv) s.events = [...(s.events || []), { id: uid(), date, title: name || "Objectif n°1", type: "Compétition", notes: target ? "Objectif : " + target : "" }];
+            return s;
+        });
+        ding("tick");
+        toast(addEv ? "Saison enregistrée, compétition ajoutée à l'agenda ✓" : "Saison enregistrée ✓");
+        onClose();
+    };
+    const known = [];
+    if (st.cur.n) known.push(html`<li key="s">${plural(st.cur.n, "séance")} et ${fmtH(st.cur.min)} d'entraînement depuis le 1er janvier ${cy}</li>`);
+    comps.forEach((o, i) => { const d = isoOf(new Date(o.s)); known.push(html`<li key=${"c" + i}>Compétition dans ton agenda : <b>${o.t}</b>, ${fmtShort(d)} ${d.slice(0, 4)} <button className="linkbtn" onClick=${() => pickGoal(o.t, d)}>En faire mon objectif n°1</button></li>`); });
+    goalsDated.forEach((x) => known.push(html`<li key=${"g" + x.id}>Objectif « ${x.title} », échéance ${fmtShort(x.deadline)} ${x.deadline.slice(0, 4)} <button className="linkbtn" onClick=${() => pickGoal(x.title, x.deadline)}>Reprendre</button></li>`));
+    if (+state.settings.weightClass) known.push(html`<li key="w">Catégorie de poids : −${state.settings.weightClass} kg</li>`);
+    known.push(html`<li key="src">Whoop ${srcConnected("whoop") ? "connecté" : "non connecté"} · Withings ${srcConnected("withings") ? "connecté" : "non connecté"}</li>`);
+    const Q = ({ n, title, hint, children }) => html`<section className="setup-sec"><div className="setup-q"><span className="setup-n">${n}</span><div><div style=${{ fontWeight: 600, fontSize: 14.5 }}>${title}</div>${hint && html`<div style=${{ fontSize: 12, color: C.muted, marginTop: 2 }}>${hint}</div>`}</div></div>${children}</section>`;
+    return html`<${Sheet} title="Ta *saison*" kicker="QUESTIONNAIRE · TOUT EST FACULTATIF" wide=${true} onClose=${onClose}>
+      <div className="setup-known">
+        <div className="kick" style=${{ marginBottom: 6 }}>Ce que Cadence sait déjà</div>
+        <ul>${known}</ul>
+        <div style=${{ fontSize: 11.5, color: C.faint }}>Réponds seulement à ce que tes données ne peuvent pas savoir. Laisse vide pour passer.</div>
+      </div>
+      ${Q({ n: 1, title: "Ton objectif n°1", hint: "La compétition qui compte le plus, sa date et le résultat que tu vises.", children: html`
+        <div className="setup-grid">
+          <label className="setup-f"><span>Compétition</span><input value=${goal.name} onChange=${(e) => setGoal({ ...goal, name: e.target.value })} placeholder="ex : Championnats de France" maxLength="80" style=${inp} /></label>
+          <label className="setup-f"><span>Date</span><input type="date" value=${goal.date} onChange=${(e) => setGoal({ ...goal, date: e.target.value })} style=${inp} /></label>
+          <label className="setup-f"><span>Résultat visé</span><input value=${goal.target} onChange=${(e) => setGoal({ ...goal, target: e.target.value })} placeholder="ex : podium" maxLength="60" style=${inp} /></label>
+          <label className="setup-f"><span>Catégorie (kg)</span><input value=${wc} onChange=${(e) => setWc(e.target.value)} inputMode="decimal" placeholder="ex : 73" maxLength="5" style=${inp} /></label>
+        </div>
+        <div className="chips-row" style=${{ marginTop: 8 }}>${["Médaille d'or", "Podium", "Finale", "Top 5", "Qualification"].map((x) => html`<${Pill} key=${x} active=${goal.target === x} onClick=${() => setGoal({ ...goal, target: x })} style=${{ padding: "5px 11px", fontSize: 12 }}>${x}<//>`)}</div>
+        ${past && html`<div style=${{ fontSize: 12, color: C.gold, marginTop: 8 }}>Cette date est passée : choisis ta prochaine échéance.</div>`}
+        ${goal.date && !past && !inAgenda(goal.date) && html`<label className="row-set" style=${{ marginTop: 6 }}><span style=${{ flex: 1 }}>Ajouter cette compétition à l'agenda (rappels, affûtage, veille du jour J)</span><${Toggle} on=${toAgenda} onChange=${setToAgenda} label="Ajouter à l'agenda" /></label>`}` })}
+      ${Q({ n: 2, title: "Ton meilleur résultat à ce niveau", hint: "Pour mesurer le chemin vers ton objectif.", children: html`<input value=${best} onChange=${(e) => setBest(e.target.value)} placeholder="ex : 5e en 2026" maxLength="80" style=${inp} />` })}
+      ${Q({ n: 3, title: "Tes essentiels du quotidien", hint: `Jusqu'à 6 habitudes à cocher chaque jour · ${hab.length}/6 choisies`, children: html`<div className="hab-chips">${habits.map((h) => { const on = hab.includes(h.id); return html`<button key=${h.id} className=${"hab-chip" + (on ? " on" : "")} onClick=${() => togHab(h.id)} aria-pressed=${on}>${on && html`<${Ico} n="check" s=${12} w=${2.4} />`}${h.name}</button>`; })}${!habits.length && html`<span style=${{ fontSize: 12.5, color: C.muted }}>Crée d'abord des habitudes dans l'onglet Habitudes.</span>`}</div>` })}
+      ${Q({ n: 4, title: "Ta séance phare", hint: "Mise en avant sur la page Saison.", children: html`
+        <select value=${feat} onChange=${(e) => setFeat(e.target.value)} style=${inp} aria-label="Séance phare">
+          <option value="auto">Automatique : la plus grosse charge de la saison</option>
+          <option value="">Passer : pas de séance phare</option>
+          ${sess.map((s) => html`<option key=${s.id} value=${s.id}>${fmtShort(s.date)} ${s.date.slice(0, 4)} · ${s.type} · ${s.duration} min${s.hr && s.hr.samples && s.hr.samples.length > 1 ? " · courbe cardio" : ""}</option>`)}
+        </select>
+        <label className="row-set" style=${{ marginTop: 6 }}><span style=${{ flex: 1 }}>Afficher sa courbe de fréquence cardiaque (si enregistrée avec la ceinture)</span><${Toggle} on=${showHr} onChange=${setShowHr} label="Courbe cardio" /></label>` })}
+      ${Q({ n: 5, title: "Tes préférences", hint: "Initiales, couleur, photo de fond et onglets du menu.", children: html`
+        <div className="setup-grid">
+          <label className="setup-f"><span>Initiales</span><input value=${ini} onChange=${(e) => setIni(cleanInitials(e.target.value))} placeholder="ex : AB" maxLength="3" autoCapitalize="characters" style=${inp} /></label>
+          <div className="setup-f"><span>Photo de fond</span><label className=${"pill" + (L.bg === "photo" ? " on" : "")} style=${{ cursor: "pointer", alignSelf: "flex-start" }}><${Ico} n="image" s=${15} />${L.bg === "photo" ? "Changer ma photo" : "Choisir une photo"}<input type="file" accept="image/*" onChange=${(e) => pickBgPhoto(e, L, setLnow)} style=${{ display: "none" }} /></label><small style=${{ fontSize: 11, color: C.faint }}>Appliquée tout de suite, gardée sur cet appareil.</small></div>
+        </div>
+        <div className="kick" style=${{ margin: "12px 0 8px" }}>Couleur</div>
+        <div style=${{ display: "flex", gap: 8, flexWrap: "wrap" }}>${Object.entries(ACCENTS).map(([k, a]) => html`<button key=${k} className=${"acc-sw" + (acc === k ? " on" : "")} onClick=${() => setAcc(k)} title=${a.name} aria-label=${a.name} aria-pressed=${acc === k}><i style=${{ background: a.c }} /><span>${a.name}</span></button>`)}</div>
+        <div className="kick" style=${{ margin: "14px 0 4px" }}>Onglets du menu</div>
+        <div className="toggle-grid">${NAV.filter(Boolean).map((n) => { const locked = NAV_LOCKED.includes(n.id); return html`<label key=${n.id} className="row-set"><span style=${{ flex: 1 }}>${n.long || n.label}${locked && html`<small style=${{ color: C.faint, fontSize: 11 }}> · toujours affiché</small>`}</span>${locked ? html`<${Ico} n="check" s=${15} c=${C.faint} />` : html`<${Toggle} on=${!hid.includes(n.id)} onChange=${(v) => setHid(v ? hid.filter((x) => x !== n.id) : [...hid, n.id])} label=${n.long || n.label} />`}</label>`; })}</div>` })}
+      <div style=${{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 6 }}>
+        <button className="btn" style=${btnStyle} onClick=${onClose}>Plus tard</button>
+        <button className="btn" style=${btnPrimary} onClick=${save}>Enregistrer ma saison</button>
       </div>
     <//>`;
 }
@@ -5496,6 +6090,59 @@ function Styles() {
     .ws-list .lw-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .vl-row { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.1); }
     .vl-row:first-of-type { border-top: none; padding-top: 0; }
+    .ini-av { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font: 700 9.5px/1 Inter, system-ui, sans-serif; letter-spacing: .04em; flex-shrink: 0; }
+    .ini-av.big { width: 38px; height: 38px; font-size: 13px; align-self: center; }
+    .seg-years { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .sea-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .sea-fact { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 14px; background: rgba(255,255,255,.07); min-width: 0; max-width: 100%; }
+    .sea-fact > svg { color: var(--accent); flex-shrink: 0; }
+    .ess-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ess-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px 6px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; max-width: 100%; min-height: 32px; }
+    .ess-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ess-chip.on { background: rgba(255,255,255,.15); border-color: transparent; }
+    .ess-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.45); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--accent-ink); }
+    .ess-chip.on .ess-dot { background: var(--accent); border-color: var(--accent); }
+    .ess-list { display: flex; flex-direction: column; gap: 2px; }
+    .ess-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 46px; align-items: center; gap: 10px; padding: 6px 2px; }
+    .ess-name { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+    .ess-meter { margin-top: 5px; }
+    .ess-pct { font-size: 12px; color: rgba(246,243,236,.74); text-align: right; }
+    .sea-types { display: flex; flex-direction: column; gap: 9px; }
+    .type-row { display: grid; grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) 50px; align-items: center; gap: 10px; font-size: 12.5px; }
+    .type-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .type-track { display: block; height: 14px; }
+    .type-track > span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+    .type-v { text-align: right; color: rgba(246,243,236,.74); }
+    .trend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+    .trend-tile { padding: 10px 11px 8px; border-radius: 16px; background: rgba(255,255,255,.06); min-width: 0; }
+    .sea-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sea-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .sea-table th { text-align: left; font-weight: 600; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,243,236,.6); padding: 0 8px 6px 0; white-space: nowrap; }
+    .sea-table td { padding: 7px 8px 7px 0; border-top: 1px solid rgba(255,255,255,.08); vertical-align: top; }
+    .sea-table th:not(:first-child), .sea-table td.mono { text-align: right; white-space: nowrap; }
+    .sea-table tr > :last-child { padding-right: 0; }
+    .up-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 13px; }
+    .up-row:first-child { border-top: none; }
+    .up-d { width: 56px; flex-shrink: 0; color: rgba(246,243,236,.74); font-size: 12px; }
+    .up-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .miss-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 13px; line-height: 1.4; }
+    .miss-row:first-child { border-top: none; padding-top: 0; }
+    .miss-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(246,243,236,.55); flex-shrink: 0; }
+    .setup-known { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.07); margin-bottom: 6px; font-size: 13px; line-height: 1.5; }
+    .setup-known ul { margin: 0 0 6px; padding-left: 18px; }
+    .setup-known li { margin: 2px 0; }
+    .setup-known .linkbtn { margin-left: 6px; }
+    .setup-sec { padding: 14px 0; border-top: 1px solid rgba(255,255,255,.1); }
+    .setup-sec:first-of-type { border-top: none; }
+    .setup-q { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+    .setup-n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 560px) { .setup-grid { grid-template-columns: minmax(0, 1fr); } }
+    .setup-f { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: rgba(246,243,236,.74); min-width: 0; }
+    .setup-f input { min-width: 0; }
+    .hab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hab-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 32px; }
+    .hab-chip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   `);
 }
